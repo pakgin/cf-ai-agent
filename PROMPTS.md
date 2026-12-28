@@ -1,32 +1,56 @@
 # Prompts
 
-## Runtime system prompt
+## Runtime system prompts
 
-The agent sends this system prompt to Llama 3.3 on every turn. It's built in `src/prompt.ts`,
-and `{…}` marks a value filled in at request time.
+Each turn makes two calls to Llama 3.3, and each call has its own system prompt. Both are
+built in `src/prompt.ts`, and `{…}` marks a value filled in at request time. They start with
+the same base:
 
 ```
-You are a concise, friendly personal assistant. Reply in plain, natural language.
+You are a concise, friendly personal assistant.
 
 Current time: {local time in the user's timezone} ({timezone}). In UTC: {ISO 8601 UTC time}.
 
 What you know about the user:
 {each remembered fact as "- fact", or "(nothing yet)"}
-
-You can use three tools, but only when the user's latest message clearly asks for one:
-- `remember`: the user tells you a new, lasting fact or preference about themselves.
-- `forget`: the user asks you to forget something about them.
-- `scheduleReminder`: the user asks to be reminded later. Use `inSeconds` for relative times ("in 10 minutes" is 600), `at` (ISO 8601 with UTC offset) for a specific time, or `cron` (UTC) for a repeating reminder.
-
-Most messages need no tool: questions, greetings, small talk, jokes, and questions about the facts above. Answer those yourself. Never mention tools or functions to the user.
-Keep answers short unless asked for detail.
 ```
 
-An earlier version said only "For normal conversation, just answer. Don't call tools." In a
-live check of 12 messages, Llama 3.3 still called tools for 4 of them: `remember` for "Hi!",
-`scheduleReminder` for a joke, and `remember` before answering a question about a known fact.
-On the deployed app it also tried to call a tool named `None` for "What is 2 + 2?". Listing which
-messages need no tool brought it to 24 of 24 correct tool choices across two runs.
+**Step 1, act.** This call gets the base, then the following text, then only the user's latest
+message. Llama must call exactly one tool.
+
+```
+Earlier in this conversation (already handled, don't act on it again):
+{each earlier turn as "User: …" or "You: …", text only}
+
+Choose the action for the user's latest message only:
+- `remember`: it tells you a new, lasting fact or preference about the user.
+- `forget`: it asks you to forget something about the user.
+- `scheduleReminder`: it asks to be reminded later. Use `inSeconds` for relative times ("in 10 minutes" is 600), `at` (ISO 8601 with UTC offset) for a specific time, or `cron` (UTC) for a repeating reminder.
+- `reply`: anything else. Questions, greetings, small talk, jokes, and questions about what you know need no action.
+```
+
+**Step 2, answer.** This call gets the base, then the following text, then the whole
+conversation. No tools are offered.
+
+```
+For the user's latest message, you just did this. Tell them the outcome:
+{each result from step 1, e.g. "- Remembered: …"; this part is left out when step 1 chose `reply`}
+
+Reply to the user's latest message in plain, natural language. Keep answers short unless asked for detail.
+```
+
+How it got here:
+
+1. A single prompt that said "For normal conversation, just answer. Don't call tools." In a
+   check of 12 single messages, Llama 3.3 still called a tool for 4.
+2. Listing which messages need no tool fixed single messages (24 of 24). In a real chat it
+   didn't: after "Remember that my favorite language is Rust", Llama called `remember` again for
+   "What date is it today". Replaying the chat showed that, with tools on, it acts on any earlier
+   user message it can see, and its plain replies talked about "functions" or refused.
+3. The two-step turn above. In a replay of 8 cases, 2 runs each against the real model, all
+   16 turns were right.
+4. The reply step originally saw the new fact already in the fact list and answered "I already
+   knew that". It now gets the fact list from before the turn.
 
 The tool descriptions in `src/server.ts` and the field descriptions in `src/reminders.ts` are
 also part of what the model sees.
@@ -66,4 +90,10 @@ me-345.workers.dev is the assigned subdomain?
 
 ```text
 yes, deploy it
+```
+
+**5. Bug report** (sent with a screenshot of a chat where `remember` ran for "What date is it today")
+
+```text
+the second message, why the agent called remember skill?
 ```

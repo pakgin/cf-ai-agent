@@ -99,7 +99,12 @@ function Message({
   isAnimating: boolean;
 }) {
   const parts = message.parts.map((part, i) => {
-    if (isToolUIPart(part)) return <ToolCall key={i} part={part} />;
+    if (isToolUIPart(part)) {
+      // `reply` is the agent's "no action" choice, so there's nothing to show.
+      return getToolName(part) === "reply" ? null : (
+        <ToolCall key={i} part={part} />
+      );
+    }
     if (part.type !== "text" || !part.text) return null;
 
     if (message.role === "user") {

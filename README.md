@@ -9,12 +9,12 @@ Built from [`cloudflare/agents-starter`](https://github.com/cloudflare/agents-st
 
 ## How it covers the four parts
 
-| Part                    | What this project uses                                                                                                                       | Code                                |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| LLM                     | Llama 3.3 70B (`@cf/meta/llama-3.3-70b-instruct-fp8-fast`) on Workers AI. No API keys.                                                       | `src/model.ts`, `src/prompt.ts`     |
-| Workflow / coordination | A Durable Object (`ChatAgent`, an `AIChatAgent`) runs the tool loop. `this.schedule()` fires reminders later, even when no one is connected. | `src/server.ts`, `src/reminders.ts` |
-| User input              | A React chat UI served from the same Worker as static assets, talking to the agent over a WebSocket.                                         | `src/app.tsx`                       |
-| Memory / state          | Chat history is saved to the Durable Object's SQLite automatically. Long-term facts live in agent state and sync live to the Memory sidebar. | `src/memory.ts`, `src/server.ts`    |
+| Part                    | What this project uses                                                                                                                                | Code                                |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| LLM                     | Llama 3.3 70B (`@cf/meta/llama-3.3-70b-instruct-fp8-fast`) on Workers AI. No API keys.                                                                | `src/model.ts`, `src/prompt.ts`     |
+| Workflow / coordination | A Durable Object (`ChatAgent`, an `AIChatAgent`) runs each turn in two steps. `this.schedule()` fires reminders later, even when no one is connected. | `src/server.ts`, `src/reminders.ts` |
+| User input              | A React chat UI served from the same Worker as static assets, talking to the agent over a WebSocket.                                                  | `src/app.tsx`                       |
+| Memory / state          | Chat history is saved to the Durable Object's SQLite automatically. Long-term facts live in agent state and sync live to the Memory sidebar.          | `src/memory.ts`, `src/server.ts`    |
 
 ```
  Browser (React chat UI)
@@ -25,12 +25,20 @@ Built from [`cloudflare/agents-starter`](https://github.com/cloudflare/agents-st
                                      ├─ state: { facts } ──► Memory sidebar
                                      ├─ schedule(): reminders → posted into the chat
                                      └─ Workers AI: Llama 3.3 70B
-                                          tools: remember, forget, scheduleReminder
+                                          step 1: remember | forget | scheduleReminder | reply
+                                          step 2: write the answer, no tools
 ```
 
 Every turn, the agent builds a system prompt with the remembered facts and your local
-time, then sends the last 20 messages to Llama 3.3 (it has a 24k-token context window).
-The model can call three tools:
+time, and uses the last 20 messages (Llama 3.3 has a 24k-token context window). Each turn
+then makes two model calls:
+
+1. **Act.** Llama sees only your latest message, with earlier turns as a transcript marked
+   "already handled", and must call exactly one tool. `reply` means no action.
+2. **Answer.** Llama sees the whole conversation and what step 1 did, with no tools offered,
+   and writes the reply.
+
+The tools:
 
 - `remember(fact)` saves a fact. Duplicates and blanks are ignored, and only the newest 50 are kept.
 - `forget(text)` deletes the facts that contain the text.
@@ -68,8 +76,9 @@ npm run check   # formatting, lint, and type-check
 ```
 
 The tests run against the real Durable Object in a local `workerd`. They cover memory rules,
-memory surviving a restart, reminder parsing, scheduling, and reminder delivery. They never
-call the LLM, so they need no Cloudflare login.
+memory surviving a restart, reminder parsing, scheduling, reminder delivery, and what each
+step of a turn sends to the model. A fake AI binding stands in for Llama, so the tests never
+call the LLM and need no Cloudflare login.
 
 ## Deploy
 
@@ -105,16 +114,28 @@ The app is served at `https://cf-ai-personal-agent.<your-subdomain>.workers.dev`
   token by token. `test/model.test.ts` replays the recorded stream to guard against regressions.
   You can drop the middleware once a provider release fixes it. 4.x needs AI SDK 7, which the
   Agents SDK used here doesn't support yet.
-- **Numbers sent as strings.** Llama sent `"inSeconds": "60"`, so the reminder schema now coerces it.
+- **Numbers sent as strings.** Llama sent `"inSeconds": "60"`, and `"at": "null"` for unused
+  fields, so the reminder schema converts both.
+- **Old requests run again.** After "Remember that my favorite language is Rust", Llama called
+  `remember` again for "What date is it today", and three turns later it saved "The user is
+  asking about the United States president" as a fact. Replaying that chat showed the cause:
+  with tools on, Llama acts on any earlier user message it can see, and it can't tell which
+  message is current. The server had already removed the old tool calls, so this wasn't it
+  copying them. With tools on, its plain replies also talked about "functions" or refused,
+  for example jokes. That is why each turn now has two steps (see the diagram near the top).
+  Before, 3 of 3 runs re-ran the old request. Now 16 of 16 live turns are right: questions,
+  jokes and follow-ups take no action, and remember, remind and forget each run once.
+- **`tools: []` is rejected.** Workers AI returns a 400 for an empty tool list, which the AI SDK
+  sends when a step turns all tools off. `src/model.ts` leaves the field out instead.
 
 ## Known limits
 
-- Llama 3.3's built-in tool-calling template pushes it to answer every request with a tool.
-  The system prompt now lists which messages need no tool, which fixed tool choice in live checks
-  (24 of 24). But Llama still refuses some general requests, such as "tell me a joke", with
-  replies like "I'm not able to provide a one-line joke using the given functions." Prompt
-  wording didn't fix this. A model with better tool use on Workers AI would, so try changing
-  `MODEL` in `src/model.ts`.
+- Each turn makes two model calls, so it costs about twice the Workers AI usage and takes a
+  little longer than one call.
+- The action step picks one action per message. "I live in Lisbon, remind me at 9 to call
+  mom" may save the fact and skip the reminder.
+- If a tool fails, for example a reminder time in the past, the reply says so, but there's no
+  automatic retry.
 - Replies appear all at once, not token by token (see above).
 - The Memory sidebar is hidden on narrow screens.
 - There are no user accounts. It's one shared agent for one person.

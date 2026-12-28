@@ -110,4 +110,31 @@ describe("chatModel", () => {
       { fact: "My favorite language is Rust" }
     ]);
   });
+
+  it("leaves tools out of the request when none are active", async () => {
+    // Workers AI rejects `tools: []` with a 400, and the AI SDK sends an empty
+    // list when a step turns every tool off.
+    let sent: Record<string, unknown> = {};
+    const recordingAI = {
+      run: async (_model: string, inputs: Record<string, unknown>) => {
+        sent = inputs;
+        return { choices: [{ index: 0, message: { content: "Hi!" } }] };
+      }
+    } as unknown as Ai;
+
+    const result = streamText({
+      model: chatModel(recordingAI),
+      prompt: "Hello",
+      tools: {
+        remember: tool({ inputSchema: z.object({ fact: z.string() }) })
+      },
+      toolChoice: "required",
+      activeTools: []
+    });
+    await result.consumeStream();
+
+    // The binding sends JSON, so an undefined field is left out.
+    expect(sent.tools).toBeUndefined();
+    expect(sent.tool_choice).toBeUndefined();
+  });
 });

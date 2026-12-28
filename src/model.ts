@@ -1,7 +1,21 @@
-import { simulateStreamingMiddleware, wrapLanguageModel } from "ai";
+import {
+  simulateStreamingMiddleware,
+  wrapLanguageModel,
+  type LanguageModelMiddleware
+} from "ai";
 import { createWorkersAI } from "workers-ai-provider";
 
 export const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+
+// Workers AI rejects `tools: []` with a 400, but the AI SDK sends an empty list
+// when a step turns every tool off.
+const omitEmptyTools: LanguageModelMiddleware = {
+  specificationVersion: "v3",
+  transformParams: async ({ params }) =>
+    params.tools?.length === 0
+      ? { ...params, tools: undefined, toolChoice: undefined }
+      : params
+};
 
 /**
  * Llama 3.3 on Workers AI, called without streaming.
@@ -16,6 +30,6 @@ export function chatModel(ai: Ai, sessionAffinity?: string) {
   const workersai = createWorkersAI({ binding: ai });
   return wrapLanguageModel({
     model: workersai(MODEL, { sessionAffinity }),
-    middleware: simulateStreamingMiddleware()
+    middleware: [omitEmptyTools, simulateStreamingMiddleware()]
   });
 }

@@ -1,5 +1,6 @@
+import type { UIMessage } from "ai";
 import { describe, expect, it } from "vitest";
-import { systemPrompt } from "../src/prompt";
+import { actionPrompt, replyPrompt, systemPrompt } from "../src/prompt";
 
 const now = new Date("2026-12-27T17:30:00Z");
 
@@ -43,5 +44,64 @@ describe("systemPrompt", () => {
     const prompt = systemPrompt({ facts: [], now, timeZone: { zone: "x" } });
 
     expect(prompt).toContain("(UTC)");
+  });
+});
+
+describe("actionPrompt", () => {
+  const earlier: UIMessage[] = [
+    {
+      id: "u1",
+      role: "user",
+      parts: [
+        { type: "text", text: "Remember that my favorite language is Rust" }
+      ]
+    },
+    {
+      id: "a1",
+      role: "assistant",
+      parts: [
+        {
+          type: "tool-remember",
+          toolCallId: "c1",
+          state: "output-available",
+          input: { fact: "likes Rust" },
+          output: "Remembered: likes Rust"
+        },
+        { type: "text", text: "Noted, you like Rust." }
+      ]
+    }
+  ];
+
+  it("shows earlier turns as a transcript that is already handled", () => {
+    const prompt = actionPrompt("BASE", earlier);
+
+    expect(prompt).toContain(
+      "User: Remember that my favorite language is Rust\nYou: Noted, you like Rust."
+    );
+    expect(prompt).toContain("already handled");
+  });
+
+  it("leaves tool calls out of the transcript", () => {
+    expect(actionPrompt("BASE", earlier)).not.toContain(
+      "Remembered: likes Rust"
+    );
+  });
+
+  it("has no transcript for the first message", () => {
+    expect(actionPrompt("BASE", [])).not.toContain(
+      "Earlier in this conversation"
+    );
+  });
+});
+
+describe("replyPrompt", () => {
+  it("tells the model what it just did", () => {
+    const prompt = replyPrompt("BASE", ["Reminder set: stretch"]);
+
+    expect(prompt).toContain("- Reminder set: stretch");
+  });
+
+  it("says nothing about actions when none were taken", () => {
+    expect(replyPrompt("BASE", [])).not.toContain("you just did");
   });
 });

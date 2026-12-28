@@ -11,6 +11,18 @@ describe("reminderSchema", () => {
     expect(reminderTime(input, now)).toBe(60);
   });
 
+  it('treats the string "null" as not given', () => {
+    // In a live test Llama 3.3 sent {"at": "null", "cron": "null"} next to inSeconds.
+    const input = reminderSchema.parse({
+      text: "stand-up",
+      inSeconds: "null",
+      at: "null",
+      cron: "0 9 * * 1"
+    });
+
+    expect(reminderTime(input, now)).toBe("0 9 * * 1");
+  });
+
   it("treats an empty inSeconds as not given", () => {
     const input = reminderSchema.parse({
       text: "stand-up",
