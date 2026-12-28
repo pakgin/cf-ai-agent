@@ -98,14 +98,13 @@ function Message({
   message: UIMessage;
   isAnimating: boolean;
 }) {
-  return message.parts.map((part, i) => {
-    const key = `${message.id}-${i}`;
-    if (isToolUIPart(part)) return <ToolCall key={key} part={part} />;
+  const parts = message.parts.map((part, i) => {
+    if (isToolUIPart(part)) return <ToolCall key={i} part={part} />;
     if (part.type !== "text" || !part.text) return null;
 
     if (message.role === "user") {
       return (
-        <div key={key} className="flex justify-end">
+        <div key={i} className="flex justify-end">
           <div className="max-w-[85%] px-4 py-2.5 rounded-2xl rounded-br-md bg-kumo-contrast text-kumo-inverse leading-relaxed">
             {part.text}
           </div>
@@ -114,7 +113,7 @@ function Message({
     }
 
     return (
-      <div key={key} className="flex justify-start">
+      <div key={i} className="flex justify-start">
         <div className="max-w-[85%] rounded-2xl rounded-bl-md bg-kumo-base text-kumo-default leading-relaxed">
           <Streamdown
             className="sd-theme rounded-2xl rounded-bl-md p-3"
@@ -128,6 +127,8 @@ function Message({
       </div>
     );
   });
+
+  return <div className="space-y-2">{parts}</div>;
 }
 
 function MemoryPanel({
@@ -286,12 +287,11 @@ function Chat() {
               )}
 
               {messages.map((message, index) => (
-                <div key={message.id} className="space-y-2">
-                  <Message
-                    message={message}
-                    isAnimating={isStreaming && index === messages.length - 1}
-                  />
-                </div>
+                <Message
+                  key={message.id}
+                  message={message}
+                  isAnimating={isStreaming && index === messages.length - 1}
+                />
               ))}
 
               {/* Without this, a failed model call (quota, retired model) shows nothing at all. */}

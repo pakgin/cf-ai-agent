@@ -58,14 +58,13 @@ export class ChatAgent extends AIChatAgent<Env, Memory> {
 
   async onChatMessage(_onFinish: unknown, options?: OnChatMessageOptions) {
     const workersai = createWorkersAI({ binding: this.env.AI });
-    const timeZone = options?.body?.timeZone;
 
     const result = streamText({
       model: workersai(MODEL, { sessionAffinity: this.sessionAffinity }),
       system: systemPrompt({
         facts: this.state.facts,
         now: new Date(),
-        timeZone: typeof timeZone === "string" ? timeZone : undefined
+        timeZone: options?.body?.timeZone
       }),
       messages: pruneMessages({
         messages: await convertToModelMessages(

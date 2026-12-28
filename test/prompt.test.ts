@@ -38,4 +38,10 @@ describe("systemPrompt", () => {
 
     expect(prompt).toContain("(UTC)");
   });
+
+  it("falls back to UTC when the timezone is not a string", () => {
+    const prompt = systemPrompt({ facts: [], now, timeZone: { zone: "x" } });
+
+    expect(prompt).toContain("(UTC)");
+  });
 });

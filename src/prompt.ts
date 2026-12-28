@@ -1,8 +1,8 @@
 type PromptInput = {
   facts: string[];
   now: Date;
-  /** IANA timezone from the browser, e.g. "Europe/Lisbon". Untrusted. */
-  timeZone?: string;
+  /** IANA timezone from the browser, e.g. "Europe/Lisbon". Untrusted, so any value is accepted. */
+  timeZone?: unknown;
 };
 
 export function systemPrompt({ facts, now, timeZone }: PromptInput): string {
@@ -31,8 +31,8 @@ Rules:
 - Keep answers short unless asked for detail.`;
 }
 
-function validTimeZone(timeZone: string | undefined): string {
-  if (!timeZone) return "UTC";
+function validTimeZone(timeZone: unknown): string {
+  if (typeof timeZone !== "string" || !timeZone) return "UTC";
   try {
     new Intl.DateTimeFormat("en-US", { timeZone });
     return timeZone;
