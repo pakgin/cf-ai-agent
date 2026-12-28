@@ -80,10 +80,11 @@ The result is [ROADMAP.md](ROADMAP.md).
 good. let's get started. /test-driven-development use this skill to make sure code/components are working as expected. /code-simplification make sure code are simplified enough for readibility and efficiency. go ahead start implementing as ROADMAP defined, lmk if there's any blockers that need my attention
 ```
 
-**3. Deploy setup** (sent with a screenshot of the Cloudflare dashboard)
+**3. Deploy setup** (sent with a screenshot of the Cloudflare dashboard; the account's
+`workers.dev` subdomain is replaced with `<subdomain>`)
 
 ```text
-me-345.workers.dev is the assigned subdomain?
+<subdomain>.workers.dev is the assigned subdomain?
 ```
 
 **4. Deploy**
