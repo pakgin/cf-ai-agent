@@ -109,10 +109,12 @@ The app is served at `https://cf-ai-personal-agent.<your-subdomain>.workers.dev`
 
 ## Known limits
 
-- Llama 3.3 calls tools more than it needs to. It often calls `remember` again before answering
-  a question about a fact it already knows. The duplicate is ignored, but the turn takes an
-  extra model step, and a stricter prompt rule didn't stop it. For more reliable tool use, try a
-  stronger tool-calling model on Workers AI by changing `MODEL` in `src/model.ts`.
+- Llama 3.3's built-in tool-calling template pushes it to answer every request with a tool.
+  The system prompt now lists which messages need no tool, which fixed tool choice in live checks
+  (24 of 24). But Llama still refuses some general requests, such as "tell me a joke", with
+  replies like "I'm not able to provide a one-line joke using the given functions." Prompt
+  wording didn't fix this. A model with better tool use on Workers AI would, so try changing
+  `MODEL` in `src/model.ts`.
 - Replies appear all at once, not token by token (see above).
 - The Memory sidebar is hidden on narrow screens.
 - There are no user accounts. It's one shared agent for one person.

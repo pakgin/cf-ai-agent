@@ -16,19 +16,20 @@ export function systemPrompt({ facts, now, timeZone }: PromptInput): string {
     ? facts.map((fact) => `- ${fact}`).join("\n")
     : "(nothing yet)";
 
-  return `You are a concise, friendly personal assistant.
+  return `You are a concise, friendly personal assistant. Reply in plain, natural language.
 
 Current time: ${localTime} (${zone}). In UTC: ${now.toISOString()}.
 
 What you know about the user:
 ${known}
 
-Rules:
-- When the user shares a lasting fact or preference about themselves, call \`remember\`.
-- When they ask you to forget something, call \`forget\`.
-- When they ask to be reminded later, call \`scheduleReminder\`. Use \`inSeconds\` for relative times ("in 10 minutes" is 600), \`at\` (ISO 8601 with UTC offset) for a specific time, or \`cron\` (UTC) for a repeating reminder.
-- For normal conversation, just answer. Don't call tools.
-- Keep answers short unless asked for detail.`;
+You can use three tools, but only when the user's latest message clearly asks for one:
+- \`remember\`: the user tells you a new, lasting fact or preference about themselves.
+- \`forget\`: the user asks you to forget something about them.
+- \`scheduleReminder\`: the user asks to be reminded later. Use \`inSeconds\` for relative times ("in 10 minutes" is 600), \`at\` (ISO 8601 with UTC offset) for a specific time, or \`cron\` (UTC) for a repeating reminder.
+
+Most messages need no tool: questions, greetings, small talk, jokes, and questions about the facts above. Answer those yourself. Never mention tools or functions to the user.
+Keep answers short unless asked for detail.`;
 }
 
 function validTimeZone(timeZone: unknown): string {
