@@ -1,4 +1,3 @@
-import { createWorkersAI } from "workers-ai-provider";
 import { routeAgentRequest } from "agents";
 import { AIChatAgent, type OnChatMessageOptions } from "@cloudflare/ai-chat";
 import {
@@ -10,10 +9,10 @@ import {
 } from "ai";
 import { z } from "zod";
 import { addFact, forgetFacts, type Memory } from "./memory";
+import { chatModel } from "./model";
 import { systemPrompt } from "./prompt";
 import { reminderSchema, reminderTime } from "./reminders";
 
-const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 // Llama 3.3 on Workers AI has a 24k-token context window, so only recent turns
 // go to the model. The full history stays in SQLite.
 const RECENT_MESSAGES = 20;
@@ -57,10 +56,8 @@ export class ChatAgent extends AIChatAgent<Env, Memory> {
   }
 
   async onChatMessage(_onFinish: unknown, options?: OnChatMessageOptions) {
-    const workersai = createWorkersAI({ binding: this.env.AI });
-
     const result = streamText({
-      model: workersai(MODEL, { sessionAffinity: this.sessionAffinity }),
+      model: chatModel(this.env.AI, this.sessionAffinity),
       system: systemPrompt({
         facts: this.state.facts,
         now: new Date(),

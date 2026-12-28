@@ -1,12 +1,13 @@
 import { z } from "zod";
 
 // A flat schema with optional fields is easier for Llama 3.3 to fill in than a
-// discriminated union. The model often sends "" or null for fields it doesn't use.
+// discriminated union. The model often sends "" or null for fields it doesn't use,
+// and sometimes sends numbers as strings ("60"), so inSeconds is coerced.
 export const reminderSchema = z.object({
   text: z.string().describe("What to remind the user about"),
-  inSeconds: z
+  inSeconds: z.coerce
     .number()
-    .positive()
+    .nonnegative()
     .nullish()
     .describe(
       'Delay in seconds for a relative time, e.g. 600 for "in 10 minutes"'

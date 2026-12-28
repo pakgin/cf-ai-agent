@@ -11,7 +11,7 @@ Built from [`cloudflare/agents-starter`](https://github.com/cloudflare/agents-st
 
 | Part                    | What this project uses                                                                                                                       | Code                                |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| LLM                     | Llama 3.3 70B (`@cf/meta/llama-3.3-70b-instruct-fp8-fast`) on Workers AI. No API keys.                                                       | `src/server.ts`, `src/prompt.ts`    |
+| LLM                     | Llama 3.3 70B (`@cf/meta/llama-3.3-70b-instruct-fp8-fast`) on Workers AI. No API keys.                                                       | `src/model.ts`, `src/prompt.ts`     |
 | Workflow / coordination | A Durable Object (`ChatAgent`, an `AIChatAgent`) runs the tool loop. `this.schedule()` fires reminders later, even when no one is connected. | `src/server.ts`, `src/reminders.ts` |
 | User input              | A React chat UI served from the same Worker as static assets, talking to the agent over a WebSocket.                                         | `src/app.tsx`                       |
 | Memory / state          | Chat history is saved to the Durable Object's SQLite automatically. Long-term facts live in agent state and sync live to the Memory sidebar. | `src/memory.ts`, `src/server.ts`    |
@@ -49,6 +49,10 @@ npm install
 npx wrangler login   # Workers AI has no local simulator, so dev calls it remotely
 npm run dev
 ```
+
+Your account needs a `workers.dev` subdomain (Workers & Pages → Account details), even for
+local dev. A newly registered one can take a minute or two before its certificate works, and
+until then every model call fails.
 
 Open the URL Vite prints, then try:
 
@@ -92,9 +96,23 @@ The app is served at `https://cf-ai-personal-agent.<your-subdomain>.workers.dev`
     reminder with the same text was silently dropped.
 - Added an error banner. Without it, a failed model call (quota used up, model retired) showed nothing.
 
+### Found in live testing
+
+- **Streamed tool arguments arrive doubled.** Llama 3.3's stream on Workers AI repeats every
+  tool-call delta in two fields, and `workers-ai-provider` 3.x appends both, so `remember` got
+  `MyMy favorite favorite language ...`. `src/model.ts` now calls the model without streaming,
+  using the AI SDK's `simulateStreamingMiddleware`, so replies appear all at once instead of
+  token by token. `test/model.test.ts` replays the recorded stream to guard against regressions.
+  You can drop the middleware once a provider release fixes it. 4.x needs AI SDK 7, which the
+  Agents SDK used here doesn't support yet.
+- **Numbers sent as strings.** Llama sent `"inSeconds": "60"`, so the reminder schema now coerces it.
+
 ## Known limits
 
-- Llama 3.3 sometimes skips a tool call or passes bad arguments. If memory or reminders feel
-  unreliable, try a stronger tool-calling model on Workers AI by changing `MODEL` in `src/server.ts`.
+- Llama 3.3 calls tools more than it needs to. It often calls `remember` again before answering
+  a question about a fact it already knows. The duplicate is ignored, but the turn takes an
+  extra model step, and a stricter prompt rule didn't stop it. For more reliable tool use, try a
+  stronger tool-calling model on Workers AI by changing `MODEL` in `src/model.ts`.
+- Replies appear all at once, not token by token (see above).
 - The Memory sidebar is hidden on narrow screens.
 - There are no user accounts. It's one shared agent for one person.

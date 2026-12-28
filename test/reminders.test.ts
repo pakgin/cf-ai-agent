@@ -1,7 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { reminderTime } from "../src/reminders";
+import { reminderSchema, reminderTime } from "../src/reminders";
 
 const now = new Date("2026-12-27T17:30:00Z");
+
+describe("reminderSchema", () => {
+  it("accepts inSeconds sent as a string", () => {
+    // In a live test Llama 3.3 sent {"inSeconds": "60"} for "in 1 minute".
+    const input = reminderSchema.parse({ text: "stretch", inSeconds: "60" });
+
+    expect(reminderTime(input, now)).toBe(60);
+  });
+
+  it("treats an empty inSeconds as not given", () => {
+    const input = reminderSchema.parse({
+      text: "stand-up",
+      inSeconds: "",
+      cron: "0 9 * * 1"
+    });
+
+    expect(reminderTime(input, now)).toBe("0 9 * * 1");
+  });
+});
 
 describe("reminderTime", () => {
   it("uses inSeconds for a relative reminder", () => {
