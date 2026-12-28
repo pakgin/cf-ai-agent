@@ -1,0 +1,10 @@
+# Claude context file
+**/CLAUDE.local.md
+**/.claude/settings.local.json
+
+# dotenv
+.env*
+!.env.example
+
+# SQLite
+*.sqlite
